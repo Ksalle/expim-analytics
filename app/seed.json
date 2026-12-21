@@ -1,0 +1,29 @@
+{
+  "products": [
+    {"id": 1, "name": "Товар А"},
+    {"id": 2, "name": "Товар Б"}
+  ],
+  "marketplaces": [
+    {"id": 1, "code": "ozon", "name": "Ozon"},
+    {"id": 2, "code": "wb", "name": "Wildberries"}
+  ],
+  "marketplace_products": [
+    {"marketplace_id": 1, "external_id": "1712345601", "product_id": 1},
+    {"marketplace_id": 1, "external_id": "1712345602", "product_id": 2},
+    {"marketplace_id": 2, "external_id": "218456701", "product_id": 1},
+    {"marketplace_id": 2, "external_id": "218456702", "product_id": 2}
+  ],
+  "purchases": [
+    {"purchase_date": "2026-12-01", "product_id": 1, "qty": 1, "unit_cost": 80000},
+    {"purchase_date": "2026-12-03", "product_id": 1, "qty": 3, "unit_cost": 100000},
+    {"purchase_date": "2026-12-04", "product_id": 2, "qty": 5, "unit_cost": 60000}
+  ],
+  "sales": [
+    {"sale_date": "2026-12-05", "marketplace_id": 1, "product_id": 1, "qty": 2, "unit_price": 150000,
+     "expenses": {"commission": 30000, "logistics": 10000, "ads": 15000}},
+    {"sale_date": "2026-12-06", "marketplace_id": 2, "product_id": 1, "qty": 1, "unit_price": 150000,
+     "expenses": {"commission": 15000, "logistics": 5000, "ads": 10000}},
+    {"sale_date": "2026-12-07", "marketplace_id": 1, "product_id": 2, "qty": 2, "unit_price": 120000,
+     "expenses": {"commission": 24000, "logistics": 12000, "ads": 8000}}
+  ]
+}

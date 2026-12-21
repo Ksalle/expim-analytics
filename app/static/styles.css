@@ -1,0 +1,334 @@
+/*
+ * One screen, no cards. The tinted lead zone holds the profit cascade, the rest is plain
+ * tables on white that share one column grid. Colour carries meaning only: green profit,
+ * red loss, grey deductions, blue and magenta marks for marketplaces, always next to a name.
+ */
+:root {
+  color-scheme: light;
+  --ink: #16241f;
+  --ink-soft: #55645e;
+  --line: #d9e0dc;
+  --tint: #eaf0ed;
+  --surface: #fff;
+
+  --revenue: #2f4a41;
+  --deduction: #7d8c86;
+  --profit: #0b7a53;
+  --loss: #bf2f2a;
+  --ozon: #4a7dd6;
+  --wb: #b8569f;
+
+  --row: 36px;         /* cascade step */
+  --row-profit: 72px;  /* cascade result */
+  --bar: 18px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html { scrollbar-gutter: stable; }
+html:has(dialog[open]) { overflow: hidden; }
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--surface);
+  font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+h1, h2, h3, p, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+h2 { font-size: 19px; line-height: 1.25; font-weight: 650; }
+small { display: block; font-size: 13px; color: var(--ink-soft); }
+b { font-weight: 650; }
+
+:focus-visible { outline: 3px solid #005bff; outline-offset: 2px; border-radius: 2px; }
+
+.wrap { max-width: 1328px; margin-inline: auto; padding-inline: 24px; }
+.hint { font-size: 13px; color: var(--ink-soft); }
+.loss { color: var(--loss); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* ---------- Controls ---------- */
+
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .5; }
+
+.btn { padding: 7px 13px; border: 1px solid var(--deduction); border-radius: 6px; background: var(--surface); white-space: nowrap; }
+.btn:hover:enabled { border-color: var(--ink); }
+.btn--primary { border-color: var(--ink); background: var(--ink); color: #fff; }
+.btn--primary:hover:enabled { background: var(--revenue); }
+.link { padding: 4px 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; }
+
+/* A figure that explains itself. Underlined in sentences; in tables the underline answers hover. */
+.fig {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: inherit;
+  white-space: nowrap;
+  text-decoration-line: underline;
+  text-decoration-color: transparent;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.summary .fig, .ledger .fig { text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); }
+.fig:hover, tr:hover .main .fig, tr:hover .cascade__amount .fig, .stock:hover .fig, .opens:hover .fig { text-decoration-color: currentColor; }
+tr:has(.fig), .stock, .opens { cursor: pointer; }
+
+.mp { display: inline-flex; align-items: baseline; gap: 7px; }
+.mp i { flex: none; width: 9px; height: 9px; border-radius: 2px; }
+[data-mp] { background-color: var(--deduction); forced-color-adjust: none; }
+[data-mp="ozon"] { background-color: var(--ozon); }
+[data-mp="wb"] { background-color: var(--wb); }
+
+/* ---------- Top bar ---------- */
+
+.topbar { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+.topbar__row { display: flex; align-items: center; gap: 10px 20px; padding-block: 11px; font-size: 14px; }
+.brand { font-size: 15px; font-weight: 400; color: var(--ink-soft); white-space: nowrap; }
+.brand strong { font-weight: 750; color: var(--ink); }
+
+.period, .dates { display: flex; align-items: center; gap: 6px 10px; }
+.period input { width: 132px; padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.dates label { white-space: nowrap; }
+.presets { display: flex; }
+.presets button { padding: 6px 10px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--ink-soft); white-space: nowrap; }
+.presets button:hover { color: var(--ink); }
+.presets button[aria-pressed="true"], .presets .active { border-color: var(--ink); color: var(--ink); }
+#toggle-dates, .narrow { display: none; }
+.actions { display: flex; gap: 8px; margin-left: auto; }
+
+.notice { background: var(--ink); color: #fff; }
+.notice__row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; padding-block: 9px; }
+.notice__row p { flex: 1 1 300px; }
+.notice :focus-visible { outline-color: #fff; }
+
+/* ---------- Lead: summary and profit cascade ---------- */
+
+/* Keeps the footer off screen while loading, so it does not jump when tables arrive. */
+#report { min-height: 100vh; }
+/* The delay hides the dimming on fast answers: only a slow request is worth showing. */
+#report[aria-busy="true"] .columns, #report[aria-busy="true"] .lead:has(.fig) { opacity: .45; transition: opacity .1s .15s; }
+
+.lead { background: var(--tint); }
+.lead__grid { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 24px 64px; padding-block: 24px 16px; }
+.summary { display: grid; align-content: start; justify-items: start; gap: 9px; overflow-wrap: anywhere; }
+.summary__main { font-size: 25px; line-height: 1.25; font-weight: 650; letter-spacing: -.01em; overflow-wrap: break-word; }
+.summary .hint { margin-top: 6px; }
+
+.cascade { width: 100%; align-self: start; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.cascade thead th { height: 20px; padding: 0; font-size: 13px; font-weight: 400; text-align: right; color: var(--ink-soft); white-space: nowrap; }
+.cascade tbody tr { height: var(--row); }
+.cascade tbody th { padding: 0 24px 0 0; font-weight: 400; text-align: left; white-space: nowrap; }
+.cascade td { padding: 0; }
+.cascade__chart { position: relative; width: 100%; }
+.cascade .cascade__amount { min-width: 160px; padding-left: 32px; text-align: right; font-size: 17px; }
+.cascade .cascade__share { min-width: 116px; padding-left: 24px; text-align: right; color: var(--ink-soft); white-space: nowrap; }
+
+.cascade__zero { position: absolute; inset-block: 0; width: 1px; background: var(--deduction); }
+.cascade__bar { position: absolute; top: calc(50% - var(--bar) / 2); height: var(--bar); min-width: 1px; background: var(--deduction); forced-color-adjust: none; }
+/* Loading: the frame of the chart without data. */
+.cascade[aria-hidden] .cascade__chart::before { content: ""; position: absolute; inset: calc(50% - var(--bar) / 2) 0 auto; height: var(--bar); background: var(--line); }
+.cascade[aria-hidden] small { visibility: hidden; }
+/* Hairline from the end of a bar down to the next one: the amount still left. */
+.cascade__link { position: absolute; top: calc(50% + var(--bar) / 2); height: calc(var(--row) - var(--bar)); width: 1px; background: var(--deduction); }
+[data-step="ads"] .cascade__link { height: calc((var(--row) + var(--row-profit)) / 2 - var(--bar)); }
+
+.cascade tr[data-step="revenue"] :is(th, .cascade__amount) { font-weight: 650; }
+[data-step="revenue"] .cascade__bar { background: var(--revenue); border-radius: 0 3px 3px 0; }
+
+.cascade tr[data-step="profit"] { height: var(--row-profit); }
+.cascade tr[data-step="profit"] th { font-size: 19px; font-weight: 650; }
+[data-step="profit"] .cascade__bar { background: var(--profit); border-radius: 0 3px 3px 0; }
+[data-step="profit"][data-loss] .cascade__bar { background: var(--loss); border-radius: 3px 0 0 3px; }
+/* The rule under a column of numbers, as in written subtraction. */
+[data-step="profit"] :is(.cascade__amount, .cascade__share) { border-top: 2px solid var(--ink); }
+.cascade tr[data-step="profit"] .cascade__amount { font-size: 42px; font-weight: 700; letter-spacing: -.02em; line-height: 1; font-variant-numeric: normal; }
+[data-step="profit"] .cascade__amount .fig { text-decoration-thickness: 2px; text-underline-offset: 7px; }
+.cascade tr[data-step="profit"] .cascade__share { font-size: 19px; font-weight: 650; line-height: 1.2; color: var(--ink); }
+[data-step="profit"] small { font-weight: 400; }
+
+/* ---------- Tables ---------- */
+
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) 330px; grid-template-rows: auto 1fr; column-gap: 56px; }
+.columns__main { grid-column: 1; }
+.columns__side { grid-column: 2; grid-row: 1 / 3; }
+.section { padding-top: 28px; }
+.section > h2 { margin-bottom: 6px; }
+.section > .btn { margin-top: 12px; }
+
+/* Fixed widths, so numbers of all tables stand in the same columns. */
+.data { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.data th.name { width: 26%; }
+.data th.num { width: 13%; }
+.data th.num:nth-child(3) { width: 15%; }
+.data th.num:nth-child(4) { width: 12%; }
+.data th.share { width: 8%; }
+.data th.filler { width: 34%; }
+.data :is(th, td) { padding: 7px 0 7px 12px; text-align: left; vertical-align: baseline; }
+.data .name { padding-left: 0; overflow-wrap: anywhere; }
+.data .num { text-align: right; white-space: nowrap; }
+.data :is(th, td):is(.bar, .place) { padding-left: 18px; }
+.data th { padding-block: 4px; font-size: 13px; font-weight: 400; white-space: nowrap; color: var(--ink-soft); }
+.data td { border-top: 1px solid var(--line); }
+.data td.name { font-size: 15px; }
+.data td.quiet { color: var(--ink-soft); }
+.data td.main { font-size: 15px; font-weight: 650; }
+.data tbody tr:hover, .stock:hover, .opens:hover { background: color-mix(in srgb, var(--tint) 55%, transparent); }
+.data tfoot td { border-color: var(--ink); }
+.data tfoot td.name { font-weight: 650; }
+
+.data td.bar { position: relative; }
+.data td.bar > .bar { position: relative; display: block; top: -3px; height: 6px; min-width: 1px; border-radius: 0 3px 3px 0; background: var(--profit); forced-color-adjust: none; }
+.data td.bar > .bar--loss { border-radius: 3px 0 0 3px; background: var(--loss); }
+
+/* From tens of millions fixed columns are too narrow: fitting beats lining up. */
+.large .data { table-layout: auto; }
+
+/* ---------- Side column ---------- */
+
+.legend { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 13px; color: var(--ink-soft); }
+.columns__side { font-variant-numeric: tabular-nums; }
+.kind { display: grid; grid-template-columns: 1fr auto minmax(72px, auto); column-gap: 12px; align-items: baseline; padding-top: 7px; }
+.kind__share { font-size: 13px; color: var(--ink-soft); }
+.kind .fig { justify-self: end; }
+.kind__bar { grid-column: 1 / -1; display: flex; gap: 2px; min-width: 6px; }
+/* The mark is 6px, the padding makes the hit area 24px. */
+.kind__bar button { flex: 0 1 0; min-width: 2px; height: 24px; padding: 5px 0 13px; border: 0; background-clip: content-box; }
+.kind__bar button:hover { filter: brightness(.8); }
+
+.sumline { display: flex; justify-content: space-between; gap: 16px; padding-block: 7px; border-top: 1px solid var(--ink); font-weight: 650; }
+.stock { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-block: 7px; border-top: 1px solid var(--line); }
+.stock > div { min-width: 0; overflow-wrap: anywhere; }
+.columns__side .btn { margin-top: 4px; }
+.section > h2 + .hint { margin-bottom: 6px; }
+.equation { margin-top: 12px; }
+.equation + .hint { margin-top: 2px; }
+
+.footer { padding-block: 40px 28px; color: var(--ink-soft); font-size: 13px; }
+
+/* ---------- Drawer and dialogs ---------- */
+
+dialog { color: inherit; border: 0; padding: 0; background: var(--surface); }
+dialog::backdrop { background: rgb(22 36 31 / .4); }
+
+.drawer { margin: 0 0 0 auto; width: min(500px, 100%); max-width: none; height: 100dvh; max-height: none; padding: 0 28px 40px; overscroll-behavior: contain; font-variant-numeric: tabular-nums; }
+.drawer[open] { animation: slide-in .14s ease-out; }
+@keyframes slide-in { from { transform: translateX(24px); opacity: 0; } }
+.drawer__top { position: sticky; top: 0; display: flex; align-items: center; gap: 12px; padding-block: 14px; background: var(--surface); }
+.drawer__top h2 { flex: 1; min-width: 0; outline: none; }
+.drawer .hint { overflow-wrap: anywhere; }
+.drawer__value { margin-block: 2px 6px; font-size: 36px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: normal; }
+
+.ledger { margin-top: 24px; }
+.ledger h3 { margin-bottom: 5px; font-size: 15px; font-weight: 650; }
+.ledger li { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; padding-block: 7px; border-top: 1px solid var(--line); }
+.ledger li > div { min-width: 0; overflow-wrap: anywhere; }
+.ledger li > :last-child { flex: none; white-space: nowrap; }
+.ledger .sumline { font-size: 17px; }
+
+.modal { width: min(500px, calc(100% - 24px)); max-height: calc(100dvh - 24px); border-radius: 8px; }
+.modal--small { width: min(420px, calc(100% - 24px)); }
+.modal form { display: grid; gap: 14px; padding: 22px 24px; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+.fields--three { grid-template-columns: repeat(3, 1fr); margin-top: 8px; }
+.field { display: grid; align-content: end; gap: 4px; min-width: 0; font-size: 14px; }
+.field--wide { grid-column: 1 / -1; }
+/* 16px keeps iOS from zooming into the field. */
+.field :is(input, select) { width: 100%; min-width: 0; height: 40px; padding: 0 10px; border: 1px solid var(--deduction); border-radius: 6px; background: var(--surface); font-size: 16px; }
+.field [aria-invalid] { border: 2px solid var(--loss); }
+fieldset { min-width: 0; margin: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--line); }
+legend { float: left; width: 100%; padding: 0; font-weight: 650; }
+legend + .hint { clear: both; }
+.preview { min-height: 1.4em; font-variant-numeric: tabular-nums; }
+.form-error { color: var(--loss); }
+.modal__buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+/* ---------- Narrower screens ---------- */
+
+@media (max-width: 1379px) {
+  .brand span { display: none; }
+}
+
+@media (max-width: 1199px) {
+  .topbar__row { flex-wrap: wrap; }
+  .wide { display: none; }
+  .narrow { display: inline; }
+  .columns { display: block; }
+  .columns__side { display: grid; grid-template-columns: 1fr 1fr; column-gap: 56px; }
+  .lead__grid { grid-template-columns: minmax(0, 1fr); }
+  .summary { max-width: 660px; min-height: 172px; }
+}
+
+@media (max-width: 760px) {
+  .wrap { padding-inline: 16px; }
+
+  /* Header in two rows: name with actions, then presets. Dates unfold on demand. */
+  .topbar { position: static; }
+  .topbar__row { gap: 6px; padding-block: 8px 0; }
+  #toggle-dates { display: inline; }
+  .actions .btn { padding-inline: 10px; }
+  .period { flex-wrap: wrap; width: 100%; order: 1; }
+  .presets { width: 100%; justify-content: space-between; }
+  .presets button { padding: 8px 2px; }
+  .dates { display: none; width: 100%; padding-bottom: 8px; }
+  .dates.open { display: flex; }
+  .dates label { flex: 1; display: flex; align-items: center; gap: 6px; }
+  .period input { flex: 1; width: auto; min-width: 0; font-size: 16px; }
+
+  .columns__side { display: block; }
+  .lead__grid { gap: 20px; padding-block: 18px; }
+  .summary { min-height: 246px; }
+  .summary__main { font-size: 23px; }
+
+  /* Cascade: numbers on one line, the bar under them. */
+  .cascade { --bar: 10px; display: block; }
+  .cascade thead, .cascade__link, .cascade__zero { display: none; }
+  .cascade tbody { display: block; }
+  .cascade tbody tr { display: grid; grid-template: "label amount share" 24px "chart chart chart" 18px / 1fr auto 57px; column-gap: 8px; height: auto; align-items: baseline; }
+  .cascade tbody th { grid-area: label; }
+  .cascade .cascade__chart { grid-area: chart; align-self: stretch; }
+  .cascade .cascade__amount { grid-area: amount; min-width: 0; padding: 0; font-size: 16px; }
+  .cascade .cascade__share { grid-area: share; min-width: 0; padding: 0; }
+  .cascade tr[data-step="profit"] { grid-template: "label amount" 42px "chart chart" 18px "share share" 24px / 1fr auto; height: auto; margin-top: 6px; padding-top: 10px; border-top: 2px solid var(--ink); }
+  .cascade tr[data-step="profit"] :is(.cascade__amount, .cascade__share) { border: 0; }
+  .cascade tr[data-step="profit"] .cascade__amount { font-size: 32px; }
+  .large .cascade tr[data-step="profit"] .cascade__amount { font-size: 24px; }
+  .cascade tr[data-step="profit"] .cascade__share { font-size: 16px; }
+  [data-step="profit"] small { display: inline; margin-left: 6px; }
+
+  /* Tables: name, main figure and margin on the first line, the rest in a quiet second one. */
+  .data, .data :is(tbody, tfoot) { display: block; }
+  .data thead, .data--places tfoot, .data .filler { display: none; }
+  .data tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding-block: 8px; border-top: 1px solid var(--line); }
+  .data tfoot tr { border-color: var(--ink); }
+  .data tr::after { content: ""; order: 2; width: 100%; } /* line break */
+  .data td, .data td:is(.bar, .place) { padding: 0; border: 0; }
+  .data td.name { flex: 1; min-width: 0; }
+  .data:not(.data--sales) td.name small { display: inline; margin-left: 8px; }
+  .data td.main { order: 1; }
+  .data td.share { order: 1; min-width: 48px; }
+  .data td.num:not(.main, .share) { order: 3; font-size: 13px; color: var(--ink-soft); }
+  .data td.num:not(.main, .share)::before { content: attr(data-label) " "; }
+  /* The row is the touch target: small neighbouring figures would be hit by mistake. */
+  .data .fig { pointer-events: none; }
+
+  .data td.bar { order: 2; width: 100%; height: 6px; }
+  .data td.bar > .bar { top: 0; height: 4px; }
+  .data tfoot td.bar { display: none; }
+
+  /* Sales: costs are one tap away, the second line identifies the operation. */
+  .data--sales tr { display: grid; grid-template-columns: 1fr auto minmax(48px, auto); column-gap: 10px; }
+  .data--sales tr::after, .data--sales td.num:not(.main, .share) { display: none; }
+  .data--sales td.name { grid-row: 1 / 3; }
+  .data--sales td.place { grid-area: 2 / 2 / 3 / 4; justify-self: end; font-size: 13px; color: var(--ink-soft); }
+
+  .drawer { padding-inline: 16px; }
+  .modal form { padding: 18px 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}

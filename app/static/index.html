@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EXPIM: управленческая аналитика</title>
+  <link rel="icon" href="data:,">
+  <!-- Relative URLs on purpose: the same files are also served from a sub-path. -->
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar__row">
+      <h1 class="brand"><strong>EXPIM</strong> <span>Управленческая аналитика</span></h1>
+      <form class="period" id="period-form" aria-label="Период отчёта">
+        <div class="presets" id="presets" role="group" aria-label="Быстрый выбор периода">
+          <button type="button" data-preset="all">Всё время</button>
+          <button type="button" data-preset="month">Этот месяц</button>
+          <button type="button" data-preset="week">7 дней</button>
+          <button type="button" id="toggle-dates" aria-expanded="false" aria-controls="dates">Период</button>
+        </div>
+        <div class="dates" id="dates">
+          <label>с <input type="date" name="from" aria-label="Начало периода"></label>
+          <label>по <input type="date" name="to" aria-label="Конец периода"></label>
+        </div>
+      </form>
+      <div class="actions">
+        <button type="button" class="btn" id="open-purchase" aria-label="Добавить поступление" disabled><span class="wide">Добавить поступление</span><span class="narrow">+ Поступление</span></button>
+        <button type="button" class="btn btn--primary" id="open-sale" aria-label="Добавить продажу" disabled><span class="wide">Добавить продажу</span><span class="narrow">+ Продажа</span></button>
+      </div>
+    </div>
+    <div class="notice" id="notice" role="status"></div>
+  </header>
+
+  <main id="report" aria-busy="true"></main>
+
+  <footer class="wrap footer">
+    <button type="button" class="link" id="open-reset">Вернуть тестовые данные</button>
+  </footer>
+
+  <dialog class="drawer" id="drawer" aria-labelledby="drawer-title"></dialog>
+
+  <dialog class="modal" id="sale-dialog" aria-labelledby="sale-title">
+    <form id="sale-form" novalidate>
+      <h2 id="sale-title">Добавить продажу</h2>
+      <div class="fields">
+        <label class="field">Дата продажи
+          <input type="date" name="date">
+        </label>
+        <label class="field">Площадка
+          <select name="marketplace_id"></select>
+        </label>
+        <label class="field field--wide">Товар
+          <select name="product_id"></select>
+        </label>
+        <label class="field">Количество, шт.
+          <input name="qty" inputmode="numeric" autocomplete="off">
+        </label>
+        <label class="field">Цена за штуку, ₽
+          <input name="unit_price" inputmode="decimal" autocomplete="off">
+        </label>
+        <fieldset class="field--wide">
+          <legend>Расходы на всю продажу</legend>
+          <p class="hint">Общая сумма за все штуки, не за одну. Пустое поле: 0 ₽.</p>
+          <div class="fields fields--three">
+            <label class="field">Комиссия, ₽
+              <input name="commission" inputmode="decimal" autocomplete="off" placeholder="0">
+            </label>
+            <label class="field">Логистика, ₽
+              <input name="logistics" inputmode="decimal" autocomplete="off" placeholder="0">
+            </label>
+            <label class="field">Реклама, ₽
+              <input name="ads" inputmode="decimal" autocomplete="off" placeholder="0">
+            </label>
+          </div>
+        </fieldset>
+      </div>
+      <p class="preview" data-preview></p>
+      <p class="form-error" role="alert" data-error hidden></p>
+      <div class="modal__buttons">
+        <button type="button" class="btn" data-close>Отмена</button>
+        <button type="submit" class="btn btn--primary">Добавить продажу</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="modal" id="purchase-dialog" aria-labelledby="purchase-title">
+    <form id="purchase-form" novalidate>
+      <h2 id="purchase-title">Добавить поступление</h2>
+      <div class="fields">
+        <label class="field field--wide">Дата поступления
+          <input type="date" name="date">
+        </label>
+        <label class="field field--wide">Товар
+          <select name="product_id"></select>
+        </label>
+        <label class="field field--wide" data-new-product hidden>Название нового товара
+          <input name="new_product_name" autocomplete="off">
+        </label>
+        <label class="field">Количество, шт.
+          <input name="qty" inputmode="numeric" autocomplete="off">
+        </label>
+        <label class="field">Закупка за штуку, ₽
+          <input name="unit_cost" inputmode="decimal" autocomplete="off">
+        </label>
+      </div>
+      <p class="preview" data-preview></p>
+      <p class="form-error" role="alert" data-error hidden></p>
+      <div class="modal__buttons">
+        <button type="button" class="btn" data-close>Отмена</button>
+        <button type="submit" class="btn btn--primary">Добавить поступление</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="modal modal--small" id="reset-dialog" aria-labelledby="reset-title">
+    <form id="reset-form" novalidate>
+      <h2 id="reset-title">Вернуть тестовые данные?</h2>
+      <p>Все добавленные вручную поступления, продажи и товары удалятся. Останутся операции из тестового задания.</p>
+      <p class="form-error" role="alert" data-error hidden></p>
+      <div class="modal__buttons">
+        <button type="button" class="btn" data-close>Отмена</button>
+        <button type="submit" class="btn btn--primary">Вернуть тестовые данные</button>
+      </div>
+    </form>
+  </dialog>
+
+  <noscript><p class="wrap state">Для работы отчёта нужен JavaScript.</p></noscript>
+</body>
+</html>
